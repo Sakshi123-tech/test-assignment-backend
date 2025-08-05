@@ -1,22 +1,15 @@
+// models/cartproduct.js
 import mongoose from "mongoose";
 
-const cartProductSchema = new mongoose.Schema({
-    productId : {
-        type : mongoose.Schema.ObjectId,
-        ref : 'product'
-    },
-    quantity : {
-        type : Number,
-        default : 1
-    },
-    userId : {
-        type : mongoose.Schema.ObjectId,
-        ref : "User"
-    }
-},{
-    timestamps : true
-})
+const cartItemSchema = new mongoose.Schema({
+  productId: {
+    type: String,
+    required: true,
+  },
+  quantity: {
+    type: Number,
+    default: 1,
+  },
+});
 
-const CartProductModel = mongoose.model('cartProduct',cartProductSchema)
-
-export default CartProductModel
+export default mongoose.model("CartItem", cartItemSchema);

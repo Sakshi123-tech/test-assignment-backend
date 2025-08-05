@@ -1,144 +1,77 @@
-import CartProductModel from "../models/cartproduct.js";
+// cart.controller.js
+import CartItemModel from "../models/cartproduct.js";
 
+// ✅ Add to cart
+export const addToCartItem = createAsyncThunk("cart/add", async (product) => {
+  console.log("Sending product to backend:", product); // ✅ DEBUG this
 
-export const addToCartItemController = async(request,response)=>{
-    try {
-        
-        const { productId } = request.body
-        
-        if(!productId){
-            return response.status(402).json({
-                message : "Provide productId",
-                error : true,
-                success : false
-            })
-        }
-
-        const checkItemCart = await CartProductModel.findOne({
-            
-            productId : productId
-        })
-
-        if(checkItemCart){
-            return response.status(400).json({
-                message : "Item already in cart"
-            })
-        }
-
-        const cartItem = new CartProductModel({
-            quantity : 1,
-            userId : userId,
-            productId : productId
-        })
-        const save = await cartItem.save()
-
-        const updateCartUser = await UserModel.updateOne({ _id : userId},{
-            $push : { 
-                shopping_cart : productId
-            }
-        })
-
-        return response.json({
-            data : save,
-            message : "Item add successfully",
-            error : false,
-            success : true
-        })
-
-        
-    } catch (error) {
-        return response.status(500).json({
-            message : error.message || error,
-            error : true,
-            success : false
-        })
+  const res = await axios.post(
+    "http://localhost:8000/api/cart/create",
+    {
+      productId: product._id, // ✅ this must NOT be undefined
+      quantity: 1,
+    },
+    {
+      headers: {
+        "Content-Type": "application/json",
+      },
     }
-}
+  );
 
-export const getCartItemController = async(request,response)=>{
-    try {
-        const userId = request.userId
+  return res.data.cartItem;
+});
 
-        const cartItem =  await CartProductModel.find({
-            userId : userId
-        }).populate('productId')
 
-        return response.json({
-            data : cartItem,
-            error : false,
-            success : true
-        })
+export default addToCartItemController;
 
-    } catch (error) {
-        return response.status(500).json({
-            message : error.message || error,
-            error : true,
-            success : false
-        })
+
+// ✅ Get all cart items
+export const getCartItemController = async (req, res) => {
+  try {
+    const items = await CartItemModel.find();
+    res.status(200).json({ success: true, data: items });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
+
+// ✅ Update quantity
+export const updateCartItemQtyController = async (req, res) => {
+  try {
+    const { productId, quantity } = req.body;
+
+    if (!productId || quantity == null) {
+      return res.status(400).json({ success: false, message: "productId and quantity are required" });
     }
-}
 
-export const updateCartItemQtyController = async(request,response)=>{
-    try {
-        const userId = request.userId 
-        const { _id,qty } = request.body
+    const item = await CartItemModel.findOne({ productId });
 
-        if(!_id ||  !qty){
-            return response.status(400).json({
-                message : "provide _id, qty"
-            })
-        }
-
-        const updateCartitem = await CartProductModel.updateOne({
-            _id : _id,
-            userId : userId
-        },{
-            quantity : qty
-        })
-
-        return response.json({
-            message : "Update cart",
-            success : true,
-            error : false, 
-            data : updateCartitem
-        })
-
-    } catch (error) {
-        return response.status(500).json({
-            message : error.message || error,
-            error : true,
-            success : false
-        })
+    if (!item) {
+      return res.status(404).json({ success: false, message: "Cart item not found" });
     }
-}
 
-export const deleteCartItemQtyController = async(request,response)=>{
-    try {
-      const userId = request.userId 
-      const { _id } = request.body 
-      
-      if(!_id){
-        return response.status(400).json({
-            message : "Provide _id",
-            error : true,
-            success : false
-        })
-      }
+    item.quantity = quantity;
+    await item.save();
 
-      const deleteCartItem  = await CartProductModel.deleteOne({_id : _id, userId : userId })
+    res.status(200).json({ success: true, message: "Quantity updated", data: item });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
 
-      return response.json({
-        message : "Item remove",
-        error : false,
-        success : true,
-        data : deleteCartItem
-      })
+// ✅ Delete cart item
+export const deleteCartItemQtyController = async (req, res) => {
+  try {
+    const { productId } = req.body;
 
-    } catch (error) {
-        return response.status(500).json({
-            message : error.message || error,
-            error : true,
-            success : false
-        })
+    if (!productId) {
+      return res.status(400).json({ success: false, message: "productId is required" });
     }
-}
+
+    await CartItemModel.findOneAndDelete({ productId });
+
+    res.status(200).json({ success: true, message: "Item removed from cart" });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+};
